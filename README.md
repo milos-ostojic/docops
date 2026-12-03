@@ -14,3 +14,6 @@ uv run fastapi dev src/docops/main.py
 ## Test
 uv run pytest
 
+## Run with Docker
+docker compose up --build
+# API: http://localhost:8000/docs
