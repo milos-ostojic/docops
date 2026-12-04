@@ -1,0 +1,35 @@
+from datetime import date
+from decimal import Decimal
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class InvoiceItem(BaseModel):
+    description: str
+    quantity: Decimal
+    unit_price: Decimal = Field(description="Cena po jedinici bez PDV-a")
+    vat_rate: Decimal = Field(description="Stopa PDV-a u procentima, npr. 20")
+    total: Decimal = Field(description="Ukupno za stavku bez PDV-a")
+
+
+class Invoice(BaseModel):
+    supplier_name: str
+    supplier_tax_id: str | None = Field(default=None, description="PIB dobavljača")
+    invoice_number: str
+    issue_date: date
+    currency: str = Field(description="ISO kod valute, npr. RSD ili EUR")
+    items: list[InvoiceItem]
+    total_without_vat: Decimal
+    vat_amount: Decimal
+    total_with_vat: Decimal
+
+    @model_validator(mode="after")
+    def check_total(self) -> "Invoice":
+        items_sum = sum((item.total for item in self.items), Decimal("0"))
+        if items_sum != self.total_without_vat:
+            raise ValueError(
+                f"Zbir stavki {items_sum} != osnovica {self.total_without_vat}"
+            )
+        if self.total_without_vat + self.vat_amount != self.total_with_vat:
+            raise ValueError("Osnovica + PDV != ukupno za plaćanje")
+        return self
