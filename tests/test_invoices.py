@@ -1,8 +1,8 @@
 import pytest
 from pydantic import ValidationError
 
-
-from docops.invoices import Invoice
+from decimal import Decimal
+from docops.invoices import Invoice, InvoiceItem
 
 
 VALID = {
@@ -47,3 +47,28 @@ def test_vat_does_not_match_total():
     data = {**VALID, "vat_amount": "1.00"}
     with pytest.raises(ValidationError):
         Invoice.model_validate(data)
+
+
+def test_line_total_rounding_is_accepted():
+    item = InvoiceItem.model_validate(
+        {
+            "description": "Usluge implementacije",
+            "quantity": 17,
+            "unit_price": "69241.10",
+            "vat_rate": 0,
+            "total": "1177098.73",
+        }
+    )
+    assert item.total == Decimal("1177098.73")
+
+
+def test_line_total_wrong_is_rejected():
+    data = {
+        "description": "Usluge implementacije",
+        "quantity": 17,
+        "unit_price": "69241.10",
+        "vat_rate": 0,
+        "total": "1200000.00",
+    }
+    with pytest.raises(ValidationError):
+        InvoiceItem.model_validate(data)

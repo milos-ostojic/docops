@@ -11,6 +11,17 @@ class InvoiceItem(BaseModel):
     vat_rate: Decimal = Field(description="Stopa PDV-a u procentima, npr. 20")
     total: Decimal = Field(description="Ukupno za stavku bez PDV-a")
 
+    @model_validator(mode="after")
+    def check_line_total(self) -> "InvoiceItem":
+        expected = self.quantity * self.unit_price
+        tolerance = Decimal("0.005") * abs(self.quantity) + Decimal("0.01")
+        if abs(expected - self.total) > tolerance:
+            raise ValueError(
+                f"{self.quantity} x {self.unit_price} = {expected},"
+                f"a na fakturi pise {self.total},"
+            )
+        return self
+
 
 class Invoice(BaseModel):
     supplier_name: str
