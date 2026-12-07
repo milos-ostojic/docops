@@ -2,13 +2,15 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict
+from fastapi import Depends, FastAPI, HTTPException, UploadFile
+from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from docops.db import Base, engine, get_session
 from docops.models import DocumentRow
+from docops.invoices import Invoice
+from docops.extraction import extract_invoice
 
 
 @asynccontextmanager
@@ -69,3 +71,16 @@ def delete_document(document_id: int, session: SessionDep) -> None:
         raise HTTPException(status_code=404, detail="Document not found")
     session.delete(row)
     session.commit()
+
+
+@app.post("/inovice/extract")
+def extract_invoice_enpoind(file: UploadFile) -> Invoice:
+    data = file.file.read()
+    try:
+        return extract_invoice(data, file.content_type or "")
+    except ValidationError as e:
+        raise HTTPException(
+            status_code=422, detail=e.errors(include_url=False, include_context=False)
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=415, detail=str(e))
