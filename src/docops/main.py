@@ -73,7 +73,7 @@ def delete_document(document_id: int, session: SessionDep) -> None:
     session.commit()
 
 
-@app.post("/inovice/extract")
+@app.post("/invoices/extract")
 def extract_invoice_enpoind(file: UploadFile) -> Invoice:
     data = file.file.read()
     try:
