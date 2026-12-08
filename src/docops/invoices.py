@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator, ConfigDict
 
 
 class InvoiceItem(BaseModel):
@@ -54,3 +54,10 @@ class ExtractionResults(BaseModel):
         default=None,
         description="Podaci sa fakture. Izostavi ako dokument nije faktura.",
     )
+
+
+class StoredInvoice(Invoice):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime

@@ -6,10 +6,11 @@ from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from docops.db import Base, engine, get_session
-from docops.models import DocumentRow
-from docops.invoices import Invoice
+from docops.models import DocumentRow, InvoiceRow
+from docops.invoices import Invoice, StoredInvoice
 from docops.extraction import NotAnInvoiceError, extract_invoice
 
 
@@ -86,3 +87,25 @@ def extract_invoice_enpoind(file: UploadFile) -> Invoice:
         )
     except ValueError as e:
         raise HTTPException(status_code=415, detail=str(e))
+
+
+@app.post("/invoices", status_code=201)
+def save_invoice(payload: Invoice, session: SessionDep) -> StoredInvoice:
+    row = InvoiceRow(
+        **payload.model_dump(exclude={"items"}),
+        items=payload.model_dump(mode="json")["items"],
+    )
+    session.add(row)
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409, detail="Faktura je vec Sacuvana")
+    session.refresh(row)
+    return StoredInvoice.model_validate(row)
+
+
+@app.get("/invoices")
+def list_invoices(session: SessionDep) -> list[StoredInvoice]:
+    rows = session.scalars(select(InvoiceRow).order_by(InvoiceRow.id)).all()
+    return [StoredInvoice.model_validate(r) for r in rows]
