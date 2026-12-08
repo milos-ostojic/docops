@@ -3,7 +3,8 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from docops.extraction import extract_invoice
+from docops.extraction import NotAnInvoiceError, extract_invoice
+
 
 MEDIA_TYPES = {
     ".pdf": "application/pdf",
@@ -26,3 +27,5 @@ try:
 except ValidationError as e:
     print("❌ NIJE VALIDNO:")
     print(e)
+except NotAnInvoiceError:
+    print("⚠️ Dokument nije faktura")

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from docops.db import Base, engine, get_session
 from docops.models import DocumentRow
 from docops.invoices import Invoice
-from docops.extraction import extract_invoice
+from docops.extraction import NotAnInvoiceError, extract_invoice
 
 
 @asynccontextmanager
@@ -78,6 +78,8 @@ def extract_invoice_enpoind(file: UploadFile) -> Invoice:
     data = file.file.read()
     try:
         return extract_invoice(data, file.content_type or "")
+    except NotAnInvoiceError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except ValidationError as e:
         raise HTTPException(
             status_code=422, detail=e.errors(include_url=False, include_context=False)

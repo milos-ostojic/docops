@@ -3,7 +3,12 @@ import base64
 from anthropic import Anthropic
 
 from docops.config import settings
-from docops.invoices import Invoice
+from docops.invoices import Invoice, ExtractionResults
+
+
+class NotAnInvoiceError(Exception):
+    pass
+
 
 MODEL = "claude-haiku-5-5"
 SUPPORTED_MEDIA_TYPES = {"application/pdf", "image/png", "image/jpeg"}
@@ -29,12 +34,16 @@ def extract_invoice(data: bytes, media_type: str) -> Invoice:
     response = client.messages.create(
         model=MODEL,
         max_tokens=4000,
-        system="Izvuci podatke sa fakture pomoću alata save_invoice.",
+        system=(
+            "Analiziraj dokument pomoću alata save_invoice. "
+            "Ako dokument nije faktura, postavi is_invoice na false i ne popunjavaj invoice. "
+            "Nikad ne izmišljaj podatke koji ne postoje u dokumentu."
+        ),
         tools=[
             {
                 "name": "save_invoice",
                 "description": "Sačuvaj podatke izvučene sa fakture.",
-                "input_schema": Invoice.model_json_schema(),
+                "input_schema": ExtractionResults.model_json_schema(),
             }
         ],
         tool_choice={"type": "tool", "name": "save_invoice"},
@@ -50,4 +59,7 @@ def extract_invoice(data: bytes, media_type: str) -> Invoice:
     )
 
     tool_block = next(b for b in response.content if b.type == "tool_use")
-    return Invoice.model_validate(tool_block.input)
+    result = ExtractionResults.model_validate(tool_block.input)
+    if not result.invoice or result.invoice is None:
+        raise NotAnInvoiceError("Dokument nije faktura")
+    return result.invoice

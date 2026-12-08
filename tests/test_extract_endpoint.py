@@ -1,4 +1,5 @@
 import docops.main
+from docops.extraction import NotAnInvoiceError
 from docops.invoices import Invoice
 
 VALID_INVOICE = {
@@ -38,6 +39,10 @@ def fake_extract_bad(data: bytes, media_type: str) -> Invoice:
     return Invoice.model_validate({**VALID_INVOICE, "total_with_vat": "<UNKNOWN>"})
 
 
+def fake_extract_not_invoice(data: bytes, media_type: str) -> Invoice:
+    raise NotAnInvoiceError("Dokument nije faktura")
+
+
 def test_extract_returns_invoice(client, monkeypatch):
     monkeypatch.setattr(docops.main, "extract_invoice", fake_extract_ok)
     r = client.post("/invoices/extract", files=PDF_FILE)
@@ -57,3 +62,10 @@ def test_extract_unsupported_type_returns_415(client):
         "/invoices/extract", files={"file": ("notes.txt", b"hello", "text/plain")}
     )
     assert r.status_code == 415
+
+
+def test_extract_not_invoice_returns_422(client, monkeypatch):
+    monkeypatch.setattr(docops.main, "extract_invoice", fake_extract_not_invoice)
+    r = client.post("/invoices/extract", files=PDF_FILE)
+    assert r.status_code == 422
+    assert r.json()["detail"] == "Dokument nije faktura"

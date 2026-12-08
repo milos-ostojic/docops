@@ -44,3 +44,13 @@ class Invoice(BaseModel):
         if self.total_without_vat + self.vat_amount != self.total_with_vat:
             raise ValueError("Osnovica + PDV != ukupno za plaćanje")
         return self
+
+
+class ExtractionResults(BaseModel):
+    is_invoice: bool = Field(
+        description="Da li je dokument faktura. false ako je ugovor, ponuda, slika ili nešto drugo."
+    )
+    invoice: Invoice | None = Field(
+        default=None,
+        description="Podaci sa fakture. Izostavi ako dokument nije faktura.",
+    )
