@@ -1,10 +1,19 @@
 from datetime import datetime, date
 from decimal import Decimal
 
-from sqlalchemy import DateTime, String, Text, func, UniqueConstraint, Numeric
+from pgvector.sqlalchemy import Vector
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
-
+from docops.embeddings import DIMENSIONS
 from docops.db import Base
 
 
@@ -40,3 +49,14 @@ class InvoiceRow(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+
+class ChunkRow(Base):
+    __tablename__ = "document_chunks"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE")
+    )
+    text: Mapped[str] = mapped_column(Text)
+    embedding: Mapped[list[float]] = mapped_column(Vector(DIMENSIONS))

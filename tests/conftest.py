@@ -1,6 +1,6 @@
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from docops.db import Base, get_session
@@ -19,6 +19,9 @@ def override_get_session():
 
 @pytest.fixture
 def client():
+    with test_engine.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    Base.metadata.create_all(test_engine)
     Base.metadata.create_all(test_engine)
     app.dependency_overrides[get_session] = override_get_session
     with TestClient(app) as c:

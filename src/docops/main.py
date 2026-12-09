@@ -4,18 +4,21 @@ from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, UploadFile
 from pydantic import BaseModel, ConfigDict, ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
 from docops.db import Base, engine, get_session
-from docops.models import DocumentRow, InvoiceRow
 from docops.invoices import Invoice, StoredInvoice
 from docops.extraction import NotAnInvoiceError, extract_invoice
+from docops.embeddings import embed_text
+from docops.models import ChunkRow, DocumentRow, InvoiceRow
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    with engine.begin() as conn:
+        conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     Base.metadata.create_all(engine)
     yield
 
@@ -37,6 +40,13 @@ class Document(DocumentIn):
     created_at: datetime
 
 
+class SearchResult(BaseModel):
+    document_id: int
+    title: str
+    text: str
+    distance: float
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
@@ -46,6 +56,14 @@ def health() -> dict[str, str]:
 def create_document(payload: DocumentIn, session: SessionDep) -> Document:
     row = DocumentRow(**payload.model_dump())
     session.add(row)
+    session.flush()
+    session.add(
+        ChunkRow(
+            document_id=row.id,
+            text=row.content,
+            embedding=embed_text(f"{row.title}\n{row.content}"),
+        )
+    )
     session.commit()
     session.refresh(row)
     return Document.model_validate(row)
@@ -117,3 +135,24 @@ def get_invoice(invoice_id: int, session: SessionDep) -> StoredInvoice:
     if row is None:
         raise HTTPException(status_code=404, detail="Faktura nije pronađena")
     return StoredInvoice.model_validate(row)
+
+
+@app.get("/search")
+def search(q: str, session: SessionDep, limit: int = 5) -> list[SearchResult]:
+    query_vector = embed_text(q)
+    distance = ChunkRow.embedding.cosine_distance(query_vector).label("distance")
+    stmt = (
+        select(ChunkRow, DocumentRow.title, distance)
+        .join(DocumentRow, DocumentRow.id == ChunkRow.document_id)
+        .order_by(distance)
+        .limit(limit)
+    )
+    return [
+        SearchResult(
+            document_id=chunk.document_id,
+            title=title,
+            text=chunk.text,
+            distance=dist,
+        )
+        for chunk, title, dist in session.execute(stmt).all()
+    ]
