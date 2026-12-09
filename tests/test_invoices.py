@@ -10,6 +10,7 @@ VALID = {
     "invoice_number": "2026-0142",
     "issue_date": "2026-11-15",
     "currency": "RSD",
+    "supplier_tax_id": "109876543",
     "items": [
         {
             "description": "Papir",

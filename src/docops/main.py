@@ -100,7 +100,7 @@ def save_invoice(payload: Invoice, session: SessionDep) -> StoredInvoice:
         session.commit()
     except IntegrityError:
         session.rollback()
-        raise HTTPException(status_code=409, detail="Faktura je vec Sacuvana")
+        raise HTTPException(status_code=409, detail="Faktura je vec sacuvana")
     session.refresh(row)
     return StoredInvoice.model_validate(row)
 
@@ -109,3 +109,11 @@ def save_invoice(payload: Invoice, session: SessionDep) -> StoredInvoice:
 def list_invoices(session: SessionDep) -> list[StoredInvoice]:
     rows = session.scalars(select(InvoiceRow).order_by(InvoiceRow.id)).all()
     return [StoredInvoice.model_validate(r) for r in rows]
+
+
+@app.get("/invoices/{invoice_id}")
+def get_invoice(invoice_id: int, session: SessionDep) -> StoredInvoice:
+    row = session.get(InvoiceRow, invoice_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Faktura nije pronađena")
+    return StoredInvoice.model_validate(row)
